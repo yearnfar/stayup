@@ -65,3 +65,31 @@ func TestStartWithDuration(t *testing.T) {
 		t.Error("expected KeepDisplayAwake to be false")
 	}
 }
+
+func TestSetKeepDisplayWhileIdle(t *testing.T) {
+	s := NewKeepAwakeService()
+	t.Cleanup(func() { _ = s.ServiceShutdown() })
+
+	status, err := s.SetKeepDisplayAwake(false)
+	if err != nil {
+		t.Fatalf("SetKeepDisplayAwake: %v", err)
+	}
+	if status.Active {
+		t.Error("expected the service to stay idle")
+	}
+	if status.KeepDisplayAwake {
+		t.Error("expected KeepDisplayAwake to be false while idle")
+	}
+	if got := s.GetStatus().KeepDisplayAwake; got {
+		t.Error("expected the idle preference to persist")
+	}
+
+	// A later session must use the preference chosen while idle.
+	status, err = s.Start(0, s.GetStatus().KeepDisplayAwake)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if status.KeepDisplayAwake {
+		t.Error("expected Start to use the stored display preference")
+	}
+}

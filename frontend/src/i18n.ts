@@ -43,7 +43,7 @@ const en: Messages = {
   keepDisplayTitle: 'Keep display awake',
   keepDisplayDesc: 'Stop the screen from dimming or locking',
   switchAria: 'Keep display awake',
-  footer: 'StayUp releases the sleep lock when it quits.',
+  footer: 'Closing the window keeps StayUp in the menu bar; quitting releases the sleep lock.',
   languageAria: '切换到中文',
   platforms: { darwin: 'Mac', windows: 'PC', linux: 'computer', other: 'computer' },
 };
@@ -67,7 +67,7 @@ const zh: Messages = {
   keepDisplayTitle: '保持屏幕常亮',
   keepDisplayDesc: '阻止屏幕变暗或自动锁定',
   switchAria: '保持屏幕常亮',
-  footer: '退出 StayUp 时会自动解除防休眠。',
+  footer: '关闭窗口后仍在菜单栏运行；退出时自动解除防休眠。',
   languageAria: 'Switch to English',
   platforms: { darwin: '你的 Mac', windows: '你的电脑', linux: '你的电脑', other: '你的电脑' },
 };

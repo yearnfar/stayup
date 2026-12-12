@@ -83,19 +83,18 @@ type MenuBar struct {
 	service *KeepAwakeService
 	window  application.Window
 
-	mu            sync.Mutex
-	lang          menuLanguage
-	tray          *application.SystemTray
-	statusItem    *application.MenuItem
-	presetItems   []*application.MenuItem
-	stopItem      *application.MenuItem
-	displayItem   *application.MenuItem
-	openItem      *application.MenuItem
-	quitItem      *application.MenuItem
-	lastTrayLabel string
-	lastTooltip   string
-	closeOnce     sync.Once
-	done          chan struct{}
+	mu          sync.Mutex
+	lang        menuLanguage
+	tray        *application.SystemTray
+	statusItem  *application.MenuItem
+	presetItems []*application.MenuItem
+	stopItem    *application.MenuItem
+	displayItem *application.MenuItem
+	openItem    *application.MenuItem
+	quitItem    *application.MenuItem
+	last        menuSnapshot
+	closeOnce   sync.Once
+	done        chan struct{}
 }
 
 // NewMenuBar creates the menu bar item and its menu. Call it before app.Run.
@@ -224,7 +223,10 @@ func (b *MenuBar) tick() {
 		case <-b.done:
 			return
 		case <-ticker.C:
-			b.refresh()
+			// Menu items are AppKit objects, so every refresh must run on the
+			// main thread. InvokeSync also keeps a menu click callback from
+			// racing a periodic refresh.
+			application.InvokeSync(b.refresh)
 		}
 	}
 }
@@ -235,59 +237,84 @@ func (b *MenuBar) refresh() {
 	b.refreshLocked()
 }
 
-// refreshLocked updates every dynamic menu label. Callers must hold b.mu.
-func (b *MenuBar) refreshLocked() {
-	status := b.service.GetStatus()
-	text := menuCopies[b.lang]
-
-	header := menuHeader(status, text)
-	b.statusItem.SetLabel(header)
-
-	b.stopItem.SetEnabled(status.Active)
-	for i, minutes := range presetMinutes {
-		checked := false
-		if status.Active {
-			if minutes == 0 {
-				checked = status.Infinite
-			} else {
-				checked = !status.Infinite && status.DurationSeconds == minutes*60
-			}
-		}
-		b.presetItems[i].SetChecked(checked)
-	}
-	b.displayItem.SetChecked(status.KeepDisplayAwake)
-
-	label := ""
-	if status.Active {
-		if status.Infinite {
-			label = "∞"
-		} else {
-			label = formatTrayTime(status.RemainingSeconds)
-		}
-	}
-	if label != b.lastTrayLabel {
-		b.lastTrayLabel = label
-		b.tray.SetLabel(label)
-	}
-
-	tooltip := fmt.Sprintf(text.tooltip, header)
-	if tooltip != b.lastTooltip {
-		b.lastTooltip = tooltip
-		b.tray.SetTooltip(tooltip)
-	}
+// menuSnapshot is everything the native menu displays for one Status value.
+// Keeping it separate from the AppKit objects makes the menu logic testable.
+type menuSnapshot struct {
+	header             string
+	trayLabel          string
+	tooltip            string
+	stopEnabled        bool
+	keepDisplayChecked bool
+	checkedPreset      int // index into presetMinutes, -1 when none applies
 }
 
-func menuHeader(status Status, text menuCopy) string {
-	if status.Error != "" {
-		return text.errorPrefix + status.Error
+func snapshotFor(status Status, lang menuLanguage) menuSnapshot {
+	text := menuCopies[lang]
+	header := menuHeader(status, text)
+	snapshot := menuSnapshot{
+		header:             header,
+		tooltip:            fmt.Sprintf(text.tooltip, header),
+		stopEnabled:        status.Active,
+		keepDisplayChecked: status.KeepDisplayAwake,
+		checkedPreset:      -1,
 	}
-	if !status.Active {
-		return text.idle
+
+	if status.Active {
+		if status.Infinite {
+			snapshot.trayLabel = "∞"
+		} else {
+			snapshot.trayLabel = formatTrayTime(status.RemainingSeconds)
+		}
+		for i, minutes := range presetMinutes {
+			if status.Infinite {
+				if minutes == 0 {
+					snapshot.checkedPreset = i
+				}
+			} else if minutes > 0 && status.DurationSeconds == minutes*60 {
+				snapshot.checkedPreset = i
+			}
+		}
 	}
-	if status.Infinite {
-		return text.infinite
+
+	return snapshot
+}
+
+// refreshLocked updates the native menu to match the current session. Callers
+// must hold b.mu. It only touches AppKit objects when a value actually changed
+// so the once-per-second countdown does not rebuild the whole menu.
+func (b *MenuBar) refreshLocked() {
+	snapshot := snapshotFor(b.service.GetStatus(), b.lang)
+	if b.tray == nil || b.statusItem == nil {
+		// Unit tests exercise the handlers without a native tray.
+		b.last = snapshot
+		return
 	}
-	return fmt.Sprintf(text.activeUntil, formatEndsAt(status.EndsAt), formatTrayTime(status.RemainingSeconds))
+
+	if snapshot.header != b.last.header {
+		b.statusItem.SetLabel(snapshot.header)
+	}
+	if snapshot.stopEnabled != b.last.stopEnabled {
+		b.stopItem.SetEnabled(snapshot.stopEnabled)
+	}
+	if snapshot.keepDisplayChecked != b.last.keepDisplayChecked {
+		b.displayItem.SetChecked(snapshot.keepDisplayChecked)
+	}
+	if snapshot.checkedPreset != b.last.checkedPreset {
+		for _, item := range b.presetItems {
+			item.SetChecked(false)
+		}
+		if snapshot.checkedPreset >= 0 {
+			b.presetItems[snapshot.checkedPreset].SetChecked(true)
+		}
+	}
+	if snapshot.trayLabel != b.last.trayLabel {
+		b.tray.SetLabel(snapshot.trayLabel)
+	}
+	if snapshot.tooltip != b.last.tooltip {
+		b.tray.SetTooltip(snapshot.tooltip)
+	}
+
+	b.last = snapshot
 }
 
 func menuLanguageFor(language string) menuLanguage {
@@ -318,4 +345,17 @@ func formatEndsAt(endsAt string) string {
 		return "--:--"
 	}
 	return t.Format("15:04")
+}
+
+func menuHeader(status Status, text menuCopy) string {
+	if status.Error != "" {
+		return text.errorPrefix + status.Error
+	}
+	if !status.Active {
+		return text.idle
+	}
+	if status.Infinite {
+		return text.infinite
+	}
+	return fmt.Sprintf(text.activeUntil, formatEndsAt(status.EndsAt), formatTrayTime(status.RemainingSeconds))
 }

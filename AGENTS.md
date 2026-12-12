@@ -12,13 +12,17 @@ The app is a single window with:
 - a big power dial that starts/stops a keep-awake session,
 - duration presets (15m / 30m / 1h / 2h / indefinitely),
 - a "keep display awake" switch,
-- a live countdown driven by a backend-provided `endsAt` timestamp.
+- a live countdown driven by a backend-provided `endsAt` timestamp,
+- a menu bar item that can start/stop sessions, choose a duration, toggle the
+  display setting, and show the live countdown without opening the window.
 
 ## Layout
 
 ```
 main.go                     Wails app setup, window options, event registration
 keepawake.go                KeepAwakeService: session state, timers, events (exposed to JS)
+menubar.go                  SystemTray + native menu, localised labels, live countdown
+menubar_test.go             Menu label/language/formatting tests
 keepawake_test.go           Service tests (spawns the real platform keeper)
 internal/power/             Per-OS sleep prevention
   power.go                  Keeper interface
@@ -32,6 +36,8 @@ frontend/                   Svelte + Vite frontend
   public/style.css          All styling (no CSS framework)
   bindings/                 Generated Wails bindings — do not edit by hand
 build/                      Wails build assets + Taskfiles
+  trayicon-template.png     macOS menu bar template icon
+  trayicon.png              Windows/Linux tray icon
 ```
 
 ## Commands
@@ -73,6 +79,12 @@ Composer `.icon` source, because macOS will prefer that asset over `icons.icns`.
   bindings with `wails3 generate bindings` — never edit `frontend/bindings/`.
 - The frontend treats `endsAt` (RFC3339) as the source of truth for the
   countdown; the backend auto-stops and emits when the timer fires.
+- Closing the main window hides it; StayUp keeps running in the menu bar.
+  Reopen it from the menu bar or by clicking the Dock icon. Quit from the menu
+  bar (or the normal app quit shortcut), not by closing the window.
+- Menu bar refreshes run through `application.InvokeSync`; AppKit menu items
+  must be mutated on the main thread. `snapshotFor` holds the pure menu state
+  logic so it can be unit tested without a native tray.
 - UI copy is dark theme with subtle motion. Keep the window at 420x640 and
   remember the macOS title bar is hidden: leave top padding in `.shell`.
 - All user-facing strings live in `frontend/src/i18n.ts` with both `en` and

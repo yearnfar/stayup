@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Events } from '@wailsio/runtime';
-  import { KeepAwakeService } from '../bindings/github.com/yearnfar/stayup';
+  import { KeepAwakeService, MenuService } from '../bindings/github.com/yearnfar/stayup';
   import type { Status } from '../bindings/github.com/yearnfar/stayup';
   import { StayupStatus } from '../bindings/events';
   import { detectLang, messages, rememberLang, type Lang } from './i18n';
@@ -24,12 +24,14 @@
 
   let status = $state<Status>(emptyStatus);
   let selectedMinutes = $state(30);
-  let keepDisplay = $state(true);
   let busy = $state(false);
   let now = $state(Date.now());
   let lang = $state<Lang>(detectLang());
 
   const t = $derived(messages[lang]);
+  // The backend owns this preference: the native menu can change it while the
+  // window is hidden, so never keep a separate local copy here.
+  const keepDisplay = $derived(status.keepDisplayAwake);
 
   const remaining = $derived(
     status.active && status.endsAt
@@ -80,7 +82,6 @@
     try {
       status = await KeepAwakeService.GetStatus();
       now = Date.now();
-      if (!status.active) keepDisplay = status.keepDisplayAwake;
     } catch (err) {
       console.error(err);
     }
@@ -103,13 +104,9 @@
   }
 
   async function toggleDisplay(): Promise<void> {
-    const next = !keepDisplay;
     busy = true;
     try {
-      keepDisplay = next;
-      if (status.active) {
-        status = await KeepAwakeService.SetKeepDisplayAwake(next);
-      }
+      status = await KeepAwakeService.SetKeepDisplayAwake(!keepDisplay);
     } catch (err) {
       console.error(err);
       await refresh();
@@ -125,6 +122,9 @@
       status = event.data;
       now = Date.now();
     });
+    // Refresh when the window is shown again so the UI catches up with menu
+    // changes even if an event was missed while hidden.
+    const offShow = Events.On('common:WindowShow', () => refresh());
     const ticker = window.setInterval(() => {
       now = Date.now();
       if (status.active && !status.infinite && remaining <= 0) refresh();
@@ -132,12 +132,15 @@
 
     return () => {
       off();
+      offShow();
       window.clearInterval(ticker);
     };
   });
 
   $effect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    // Keep the native menu bar in the same language as the window.
+    void MenuService.SetLanguage(lang).catch((err) => console.error(err));
   });
 </script>
 
