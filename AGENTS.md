@@ -15,7 +15,7 @@ The app is a single window with:
 - a live countdown driven by a backend-provided `endsAt` timestamp,
 - a menu bar item that can start/stop sessions, choose a duration, toggle the
   display setting, and show the live countdown without opening the window,
-- an optional "follow Codex" mode that tails the newest rollout log under
+- an optional "follow Codex" mode that tracks recent rollout logs under
   `~/.codex/sessions` and holds the sleep assertion only while a turn runs.
 
 ## Layout

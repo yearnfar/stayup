@@ -139,12 +139,12 @@ func (s *KeepAwakeService) Start(minutes int, keepDisplay bool) (Status, error) 
 	return status, nil
 }
 
-// StartCodexWatch follows Codex instead of a clock. StayUp watches the newest
-// rollout log under the Codex sessions directory and keeps the machine awake
-// while a turn is running. When the turn finishes the sleep assertion is
-// released after a short grace period, while the watcher stays armed so the
-// next turn re-acquires it. Codex keeps running while idle, which is why the
-// log is the only reliable "busy" signal.
+// StartCodexWatch follows Codex instead of a clock. StayUp tracks every
+// recently written rollout log under the Codex sessions directory and keeps
+// the machine awake while any turn is running. When the turn finishes the
+// sleep assertion is released after a short grace period, while the watcher
+// stays armed so the next turn re-acquires it. Codex keeps running while
+// idle, which is why the log is the only reliable "busy" signal.
 func (s *KeepAwakeService) StartCodexWatch(keepDisplay bool) (Status, error) {
 	s.mu.Lock()
 	s.stopLocked()
