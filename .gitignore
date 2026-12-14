@@ -1,5 +1,15 @@
+# Wails / build output
 .task
 .wails
 bin
+dist
 frontend/dist
 frontend/node_modules
+
+# Generated platform assets
+build/android/.gradle/
+build/ios/DerivedData/
+*.syso
+
+# OS metadata
+.DS_Store

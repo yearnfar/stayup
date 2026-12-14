@@ -1,0 +1,135 @@
+name: Build
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要构建的现有 GitHub Release 标签
+        required: true
+        type: string
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WAILS_VERSION: v3.1.0
+  NODE_VERSION: '22'
+
+jobs:
+  metadata:
+    name: Build metadata
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - name: Resolve application version
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          if [[ ! "${RELEASE_TAG}" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Unsupported release tag: ${RELEASE_TAG}" >&2
+            exit 1
+          fi
+          echo "tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "value=${version}" >> "${GITHUB_OUTPUT}"
+
+  build-macos:
+    name: Build macOS universal
+    needs: metadata
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.metadata.outputs.tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Wails CLI
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
+          echo "$(go env GOPATH)/bin" >> "${GITHUB_PATH}"
+
+      - name: Set bundle version
+        env:
+          APP_VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          /usr/libexec/PlistBuddy \
+            -c "Set :CFBundleShortVersionString ${APP_VERSION}" \
+            -c "Set :CFBundleVersion ${APP_VERSION}" \
+            build/darwin/Info.plist
+
+      - name: Build application bundle
+        run: wails3 task darwin:package:universal
+
+      - name: Create update archive
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent bin/stayup.app dist/stayup-darwin-universal.zip
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stayup-darwin
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Upload GitHub release assets
+    needs:
+      - metadata
+      - build-macos
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: dist
+        run: sha256sum stayup-* > SHA256SUMS
+
+      - name: Upload assets to release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.tag }}
+        run: |
+          if [[ -z "${RELEASE_TAG}" ]]; then
+            echo "Release tag is empty" >&2
+            exit 1
+          fi
+          gh release view "${RELEASE_TAG}" >/dev/null
+          gh release upload "${RELEASE_TAG}" dist/* --clobber
