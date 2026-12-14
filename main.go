@@ -3,8 +3,6 @@ package main
 import (
 	"embed"
 	"log"
-	"os"
-	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -77,16 +75,6 @@ func main() {
 		setDockIconVisible(true)
 		window.Show().Focus()
 	})
-
-	// TEMP smoke test
-	if os.Getenv("STAYUP_SMOKE_TEST") != "" {
-		go func() {
-			time.Sleep(4 * time.Second)
-			window.Hide()
-			setDockIconVisible(false)
-			log.Println("smoke: switched to accessory policy")
-		}()
-	}
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
