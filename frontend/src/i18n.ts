@@ -4,14 +4,23 @@ export interface Messages {
   tagline: string;
   statusAwake: string;
   statusAsleep: string;
+  statusWatching: string;
   startAria: string;
   stopAria: string;
   captionIdle: string;
   captionActive: string;
   captionInfinite: string;
+  captionCodexBusy: string;
+  captionCodexIdle: string;
+  codexTitle: string;
+  codexDesc: string;
+  codexDescBusy: string;
+  codexDescIdle: string;
+  codexPresetHint: string;
   dialStart: string;
   dialRemaining: string;
   dialUntilStopped: string;
+  dialWatching: string;
   duration: string;
   endsAt: string;
   untilYouStop: string;
@@ -28,14 +37,23 @@ const en: Messages = {
   tagline: 'keep your computer awake',
   statusAwake: 'Awake',
   statusAsleep: 'Asleep',
+  statusWatching: 'Monitoring',
   startAria: 'Start keeping the computer awake',
   stopAria: 'Stop keeping the computer awake',
   captionIdle: 'Your computer is free to sleep',
   captionActive: 'Keeping your {platform} awake',
   captionInfinite: 'Keeping your {platform} awake until you stop',
+  captionCodexBusy: 'Following a Codex turn on your {platform}',
+  captionCodexIdle: 'Codex is idle — the sleep lock releases shortly',
+  codexTitle: 'Follow Codex tasks',
+  codexDesc: 'Stay awake while a Codex turn runs, then release automatically',
+  codexDescBusy: 'Codex is working — the sleep lock is held',
+  codexDescIdle: 'Waiting for the next Codex task',
+  codexPresetHint: 'presets are off while following Codex',
   dialStart: 'start',
   dialRemaining: 'remaining',
   dialUntilStopped: 'until stopped',
+  dialWatching: 'monitoring',
   duration: 'Duration',
   endsAt: 'ends {time}',
   untilYouStop: 'until you stop',
@@ -52,14 +70,23 @@ const zh: Messages = {
   tagline: '让电脑保持清醒',
   statusAwake: '已唤醒',
   statusAsleep: '休眠中',
+  statusWatching: '监测中',
   startAria: '开始防止电脑休眠',
   stopAria: '停止防止电脑休眠',
   captionIdle: '电脑可以正常休眠',
   captionActive: '正在保持电脑清醒',
   captionInfinite: '正在保持电脑清醒，直到你停止',
+  captionCodexBusy: '正在跟随 Codex 任务，保持电脑清醒',
+  captionCodexIdle: 'Codex 已空闲，稍后自动解除休眠锁',
+  codexTitle: '跟随 Codex 任务',
+  codexDesc: 'Codex 执行任务时保持清醒，任务结束后自动释放',
+  codexDescBusy: 'Codex 正在执行任务，已阻止休眠',
+  codexDescIdle: '等待下一次 Codex 任务',
+  codexPresetHint: '跟随时段不可用',
   dialStart: '开始',
   dialRemaining: '剩余',
   dialUntilStopped: '直到停止',
+  dialWatching: '监测中',
   duration: '时长',
   endsAt: '{time} 结束',
   untilYouStop: '直到手动停止',

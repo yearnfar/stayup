@@ -39,7 +39,20 @@ export function Start(minutes: number, keepDisplay: boolean): $CancellablePromis
 }
 
 /**
- * Stop ends the session and releases the sleep assertion.
+ * StartCodexWatch follows Codex instead of a clock. StayUp watches the newest
+ * rollout log under the Codex sessions directory and keeps the machine awake
+ * while a turn is running. When the turn finishes the sleep assertion is
+ * released after a short grace period, while the watcher stays armed so the
+ * next turn re-acquires it. Codex keeps running while idle, which is why the
+ * log is the only reliable "busy" signal.
+ */
+export function StartCodexWatch(keepDisplay: boolean): $CancellablePromise<$models.Status> {
+    return $Call.ByID(1158437401, keepDisplay);
+}
+
+/**
+ * Stop ends the session and releases the sleep assertion. In Codex watch mode
+ * it also disarms the watcher.
  */
 export function Stop(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1966197205);

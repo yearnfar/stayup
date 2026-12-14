@@ -23,42 +23,51 @@ const (
 )
 
 type menuCopy struct {
-	idle        string
-	activeUntil string // %s = end clock, %s = remaining time
-	infinite    string
-	presets     [5]string
-	stop        string
-	keepDisplay string
-	open        string
-	quit        string
-	errorPrefix string
-	tooltip     string // %s = status line
+	idle         string
+	activeUntil  string // %s = end clock, %s = remaining time
+	infinite     string
+	presets      [5]string
+	stop         string
+	watchCodex   string
+	codexBusy    string
+	codexWaiting string
+	keepDisplay  string
+	open         string
+	quit         string
+	errorPrefix  string
+	tooltip      string // %s = status line
 }
 
 var menuCopies = map[menuLanguage]menuCopy{
 	menuEnglish: {
-		idle:        "Idle — computer may sleep",
-		activeUntil: "Awake until %s · %s left",
-		infinite:    "Awake until stopped",
-		presets:     [5]string{"15 minutes", "30 minutes", "1 hour", "2 hours", "Indefinitely"},
-		stop:        "Stop",
-		keepDisplay: "Keep display awake",
-		open:        "Open StayUp",
-		quit:        "Quit StayUp",
-		errorPrefix: "Error: ",
-		tooltip:     "StayUp — %s",
+		idle:         "Idle — computer may sleep",
+		activeUntil:  "Awake until %s · %s left",
+		infinite:     "Awake until stopped",
+		presets:      [5]string{"15 minutes", "30 minutes", "1 hour", "2 hours", "Indefinitely"},
+		stop:         "Stop",
+		watchCodex:   "Watch Codex tasks",
+		codexBusy:    "Following a Codex task",
+		codexWaiting: "Waiting for a Codex task",
+		keepDisplay:  "Keep display awake",
+		open:         "Open StayUp",
+		quit:         "Quit StayUp",
+		errorPrefix:  "Error: ",
+		tooltip:      "StayUp — %s",
 	},
 	menuChinese: {
-		idle:        "未启用 — 电脑可以正常休眠",
-		activeUntil: "保持清醒至 %s · 剩余 %s",
-		infinite:    "保持清醒，直到手动停止",
-		presets:     [5]string{"15 分钟", "30 分钟", "1 小时", "2 小时", "直到手动停止"},
-		stop:        "停止",
-		keepDisplay: "保持屏幕常亮",
-		open:        "打开 StayUp",
-		quit:        "退出 StayUp",
-		errorPrefix: "错误：",
-		tooltip:     "StayUp — %s",
+		idle:         "未启用 — 电脑可以正常休眠",
+		activeUntil:  "保持清醒至 %s · 剩余 %s",
+		infinite:     "保持清醒，直到手动停止",
+		presets:      [5]string{"15 分钟", "30 分钟", "1 小时", "2 小时", "直到手动停止"},
+		stop:         "停止",
+		watchCodex:   "跟随 Codex 任务",
+		codexBusy:    "Codex 任务进行中，保持清醒",
+		codexWaiting: "等待 Codex 任务…",
+		keepDisplay:  "保持屏幕常亮",
+		open:         "打开 StayUp",
+		quit:         "退出 StayUp",
+		errorPrefix:  "错误：",
+		tooltip:      "StayUp — %s",
 	},
 }
 
@@ -89,6 +98,7 @@ type MenuBar struct {
 	statusItem  *application.MenuItem
 	presetItems []*application.MenuItem
 	stopItem    *application.MenuItem
+	codexItem   *application.MenuItem
 	displayItem *application.MenuItem
 	openItem    *application.MenuItem
 	quitItem    *application.MenuItem
@@ -140,6 +150,12 @@ func NewMenuBar(app *application.App, service *KeepAwakeService, window applicat
 	bar.stopItem.SetEnabled(false)
 
 	menu.AddSeparator()
+	bar.codexItem = menu.AddCheckbox(menuCopies[menuEnglish].watchCodex, false)
+	bar.codexItem.OnClick(func(ctx *application.Context) {
+		bar.toggleCodexWatch(ctx.IsChecked())
+	})
+
+	menu.AddSeparator()
 	bar.displayItem = menu.AddCheckbox(menuCopies[menuEnglish].keepDisplay, true)
 	bar.displayItem.OnClick(func(ctx *application.Context) {
 		bar.setKeepDisplay(ctx.IsChecked())
@@ -186,6 +202,7 @@ func (b *MenuBar) SetLanguage(language string) {
 		item.SetLabel(text.presets[i])
 	}
 	b.stopItem.SetLabel(text.stop)
+	b.codexItem.SetLabel(text.watchCodex)
 	b.displayItem.SetLabel(text.keepDisplay)
 	b.openItem.SetLabel(text.open)
 	b.quitItem.SetLabel(text.quit)
@@ -197,6 +214,19 @@ func (b *MenuBar) start(minutes int) {
 	status := b.service.GetStatus()
 	if _, err := b.service.Start(minutes, status.KeepDisplayAwake); err != nil {
 		log.Printf("stayup: start from menu: %v", err)
+	}
+	b.refresh()
+}
+
+// toggleCodexWatch arms or disarms the Codex log watcher from the menu.
+func (b *MenuBar) toggleCodexWatch(checked bool) {
+	if !checked {
+		b.stop()
+		return
+	}
+	status := b.service.GetStatus()
+	if _, err := b.service.StartCodexWatch(status.KeepDisplayAwake); err != nil {
+		log.Printf("stayup: watch codex from menu: %v", err)
 	}
 	b.refresh()
 }
@@ -244,6 +274,7 @@ type menuSnapshot struct {
 	trayLabel          string
 	tooltip            string
 	stopEnabled        bool
+	codexChecked       bool
 	keepDisplayChecked bool
 	checkedPreset      int // index into presetMinutes, -1 when none applies
 }
@@ -254,17 +285,27 @@ func snapshotFor(status Status, lang menuLanguage) menuSnapshot {
 	snapshot := menuSnapshot{
 		header:             header,
 		tooltip:            fmt.Sprintf(text.tooltip, header),
-		stopEnabled:        status.Active,
+		stopEnabled:        status.Active || status.Watching,
+		codexChecked:       status.Mode == modeCodex,
 		keepDisplayChecked: status.KeepDisplayAwake,
 		checkedPreset:      -1,
 	}
 
-	if status.Active {
+	if status.Mode == modeCodex {
+		if status.CodexBusy {
+			snapshot.trayLabel = "∞"
+		} else {
+			snapshot.trayLabel = "◎"
+		}
+	} else if status.Active {
 		if status.Infinite {
 			snapshot.trayLabel = "∞"
 		} else {
 			snapshot.trayLabel = formatTrayTime(status.RemainingSeconds)
 		}
+	}
+
+	if status.Active && status.Mode != modeCodex {
 		for i, minutes := range presetMinutes {
 			if status.Infinite {
 				if minutes == 0 {
@@ -295,6 +336,9 @@ func (b *MenuBar) refreshLocked() {
 	}
 	if snapshot.stopEnabled != b.last.stopEnabled {
 		b.stopItem.SetEnabled(snapshot.stopEnabled)
+	}
+	if snapshot.codexChecked != b.last.codexChecked {
+		b.codexItem.SetChecked(snapshot.codexChecked)
 	}
 	if snapshot.keepDisplayChecked != b.last.keepDisplayChecked {
 		b.displayItem.SetChecked(snapshot.keepDisplayChecked)
@@ -350,6 +394,12 @@ func formatEndsAt(endsAt string) string {
 func menuHeader(status Status, text menuCopy) string {
 	if status.Error != "" {
 		return text.errorPrefix + status.Error
+	}
+	if status.Mode == modeCodex {
+		if status.CodexBusy {
+			return text.codexBusy
+		}
+		return text.codexWaiting
 	}
 	if !status.Active {
 		return text.idle

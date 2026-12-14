@@ -14,7 +14,9 @@ The app is a single window with:
 - a "keep display awake" switch,
 - a live countdown driven by a backend-provided `endsAt` timestamp,
 - a menu bar item that can start/stop sessions, choose a duration, toggle the
-  display setting, and show the live countdown without opening the window.
+  display setting, and show the live countdown without opening the window,
+- an optional "follow Codex" mode that tails the newest rollout log under
+  `~/.codex/sessions` and holds the sleep assertion only while a turn runs.
 
 ## Layout
 
@@ -24,6 +26,7 @@ keepawake.go                KeepAwakeService: session state, timers, events (exp
 menubar.go                  SystemTray + native menu, localised labels, live countdown
 menubar_test.go             Menu label/language/formatting tests
 keepawake_test.go           Service tests (spawns the real platform keeper)
+internal/codexwatch/        Tail Codex rollout logs to detect a running turn
 internal/power/             Per-OS sleep prevention
   power.go                  Keeper interface
   power_darwin.go           caffeinate -i [-d] -w <pid>

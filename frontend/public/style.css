@@ -169,6 +169,16 @@ button {
   animation: dot-pulse 2.2s ease-out infinite;
 }
 
+.status-pill.is-watching {
+  color: rgba(94, 234, 212, 0.85);
+  border-color: rgba(63, 217, 164, 0.22);
+  background: rgba(63, 217, 164, 0.06);
+}
+
+.status-pill.is-watching .status-dot {
+  animation: dot-pulse 3.2s ease-out infinite;
+}
+
 @keyframes dot-pulse {
   0% { box-shadow: 0 0 0 0 rgba(63, 217, 164, 0.45); }
   70% { box-shadow: 0 0 0 6px rgba(63, 217, 164, 0); }
@@ -217,6 +227,10 @@ button {
   stroke-linecap: round;
   transition: stroke-dashoffset 0.5s linear;
   filter: drop-shadow(0 0 6px rgba(94, 234, 212, 0.35));
+}
+
+.ring.is-watching .ring-progress {
+  opacity: 0.45;
 }
 
 .ring-progress.indeterminate {
@@ -272,6 +286,19 @@ button {
     0 26px 70px rgba(0, 0, 0, 0.55),
     0 0 46px rgba(63, 217, 164, 0.10),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dial.is-watching {
+  border-color: rgba(63, 217, 164, 0.22);
+  background:
+    radial-gradient(120% 120% at 30% 15%, rgba(63, 217, 164, 0.08), transparent 55%),
+    var(--bg-soft);
+}
+
+.watch-icon {
+  width: 40px;
+  height: 40px;
+  color: rgba(94, 234, 212, 0.8);
 }
 
 .power-icon {
@@ -392,6 +419,9 @@ button {
 
 .options {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-bottom: 14px;
 }
 

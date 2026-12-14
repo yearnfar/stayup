@@ -152,3 +152,48 @@ func TestMenuBarHandlersDriveService(t *testing.T) {
 		t.Errorf("menu snapshot not refreshed after stop: %+v", bar.last)
 	}
 }
+
+func TestMenuHeaderCodex(t *testing.T) {
+	text := menuCopies[menuChinese]
+
+	busy := Status{Active: true, Infinite: true, Mode: modeCodex, Watching: true, CodexBusy: true}
+	if got, want := menuHeader(busy, text), text.codexBusy; got != want {
+		t.Errorf("busy codex header = %q, want %q", got, want)
+	}
+
+	waiting := Status{Mode: modeCodex, Watching: true}
+	if got, want := menuHeader(waiting, text), text.codexWaiting; got != want {
+		t.Errorf("waiting codex header = %q, want %q", got, want)
+	}
+}
+
+func TestMenuSnapshotCodexBusy(t *testing.T) {
+	status := Status{Active: true, Infinite: true, Mode: modeCodex, Watching: true, CodexBusy: true}
+	got := snapshotFor(status, menuEnglish)
+	if !got.codexChecked {
+		t.Error("codex checkbox should be checked")
+	}
+	if !got.stopEnabled {
+		t.Error("stop should be enabled while watching")
+	}
+	if got.checkedPreset != -1 {
+		t.Errorf("checkedPreset = %d, want -1 in codex mode", got.checkedPreset)
+	}
+	if got.trayLabel != "∞" {
+		t.Errorf("trayLabel = %q, want ∞", got.trayLabel)
+	}
+}
+
+func TestMenuSnapshotCodexWaiting(t *testing.T) {
+	status := Status{Mode: modeCodex, Watching: true}
+	got := snapshotFor(status, menuChinese)
+	if !got.codexChecked {
+		t.Error("codex checkbox should stay checked while armed")
+	}
+	if !got.stopEnabled {
+		t.Error("stop should be enabled so the watcher can be disarmed")
+	}
+	if got.trayLabel != "◎" {
+		t.Errorf("trayLabel = %q, want ◎", got.trayLabel)
+	}
+}

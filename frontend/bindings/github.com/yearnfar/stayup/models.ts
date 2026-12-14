@@ -17,4 +17,21 @@ export interface Status {
     "keepDisplayAwake": boolean;
     "platform": string;
     "error": string;
+
+    /**
+     * Mode is "timer" for duration-based sessions, "codex" while StayUp
+     * follows Codex rollout logs, and "" when nothing is running.
+     */
+    "mode": string;
+
+    /**
+     * Watching is true while the Codex watcher is armed, even if the sleep
+     * assertion is currently released because Codex is idle.
+     */
+    "watching": boolean;
+
+    /**
+     * CodexBusy is true while a Codex turn is running.
+     */
+    "codexBusy": boolean;
 }

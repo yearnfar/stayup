@@ -20,6 +20,9 @@
     keepDisplayAwake: true,
     platform: '',
     error: '',
+    mode: '',
+    watching: false,
+    codexBusy: false,
   };
 
   let status = $state<Status>(emptyStatus);
@@ -32,6 +35,9 @@
   // The backend owns this preference: the native menu can change it while the
   // window is hidden, so never keep a separate local copy here.
   const keepDisplay = $derived(status.keepDisplayAwake);
+  // The watcher can be armed while the sleep lock is released (Codex idle).
+  const watchingCodex = $derived(status.mode === 'codex');
+  const armedIdle = $derived(watchingCodex && !status.active);
 
   const remaining = $derived(
     status.active && status.endsAt
@@ -54,6 +60,11 @@
 
   const caption = $derived.by(() => {
     if (status.error) return status.error;
+    if (watchingCodex) {
+      return status.codexBusy
+        ? t.captionCodexBusy.replace('{platform}', platformName)
+        : t.captionCodexIdle;
+    }
     if (!status.active) return t.captionIdle;
     const template = status.infinite ? t.captionInfinite : t.captionActive;
     return template.replace('{platform}', platformName);
@@ -91,9 +102,26 @@
     if (busy) return;
     busy = true;
     try {
-      status = status.active
+      status =
+        status.active || watchingCodex
+          ? await KeepAwakeService.Stop()
+          : await KeepAwakeService.Start(selectedMinutes, keepDisplay);
+      now = Date.now();
+    } catch (err) {
+      console.error(err);
+      await refresh();
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function toggleCodex(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      status = watchingCodex
         ? await KeepAwakeService.Stop()
-        : await KeepAwakeService.Start(selectedMinutes, keepDisplay);
+        : await KeepAwakeService.StartCodexWatch(keepDisplay);
       now = Date.now();
     } catch (err) {
       console.error(err);
@@ -168,16 +196,22 @@
       >
         {lang === 'zh' ? 'EN' : '中文'}
       </button>
-      <div class="status-pill" class:is-on={status.active}>
+      <div class="status-pill" class:is-on={status.active} class:is-watching={armedIdle}>
         <span class="status-dot"></span>
-        {status.active ? t.statusAwake : t.statusAsleep}
+        {status.active ? t.statusAwake : watchingCodex ? t.statusWatching : t.statusAsleep}
       </div>
     </div>
   </header>
 
   <section class="hero">
     <div class="dial-wrap">
-      <svg class="ring" class:is-on={status.active} viewBox="0 0 200 200" aria-hidden="true">
+      <svg
+        class="ring"
+        class:is-on={status.active}
+        class:is-watching={armedIdle}
+        viewBox="0 0 200 200"
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#5eead4" />
@@ -185,17 +219,18 @@
           </linearGradient>
         </defs>
         <circle class="ring-track" cx="100" cy="100" r={RING_RADIUS} />
-        {#if status.active}
+        {#if status.active || watchingCodex}
+          {@const pulsing = !status.active || status.infinite}
           <circle
             class="ring-progress"
-            class:indeterminate={status.infinite}
+            class:indeterminate={pulsing}
             cx="100"
             cy="100"
             r={RING_RADIUS}
-            stroke-dasharray={status.infinite
+            stroke-dasharray={pulsing
               ? `${RING_CIRCUMFERENCE * 0.28} ${RING_CIRCUMFERENCE * 0.72}`
               : RING_CIRCUMFERENCE}
-            stroke-dashoffset={status.infinite ? 0 : dashOffset}
+            stroke-dashoffset={pulsing ? 0 : dashOffset}
           />
         {/if}
       </svg>
@@ -203,13 +238,30 @@
       <button
         class="dial"
         class:is-on={status.active}
+        class:is-watching={armedIdle}
         class:pending={busy}
         onclick={toggle}
-        aria-label={status.active ? t.stopAria : t.startAria}
+        aria-label={status.active || watchingCodex ? t.stopAria : t.startAria}
       >
         {#if status.active}
           <span class="dial-time">{formatClock(remaining)}</span>
-          <span class="dial-sub">{status.infinite ? t.dialUntilStopped : t.dialRemaining}</span>
+          <span class="dial-sub">
+            {watchingCodex ? t.dialWatching : status.infinite ? t.dialUntilStopped : t.dialRemaining}
+          </span>
+        {:else if watchingCodex}
+          <svg
+            class="watch-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+            <path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8" />
+            <path d="M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6" />
+          </svg>
+          <span class="dial-sub">{t.dialWatching}</span>
         {:else}
           <svg class="power-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
             <path d="M12 3v8" />
@@ -226,7 +278,9 @@
   <section class="presets" aria-label={t.duration}>
     <div class="section-label">
       <span>{t.duration}</span>
-      {#if status.active && !status.infinite}
+      {#if watchingCodex}
+        <span class="section-hint">{t.codexPresetHint}</span>
+      {:else if status.active && !status.infinite}
         <span class="section-hint">{t.endsAt.replace('{time}', formatEndsAt(status.endsAt))}</span>
       {:else}
         <span class="section-hint">{t.untilYouStop}</span>
@@ -237,7 +291,7 @@
         <button
           class="preset"
           class:selected={selectedMinutes === minutes}
-          disabled={status.active}
+          disabled={status.active || watchingCodex}
           onclick={() => (selectedMinutes = minutes)}
         >
           {t.presets[i]}
@@ -247,6 +301,28 @@
   </section>
 
   <section class="options">
+    <div class="option">
+      <div class="option-text">
+        <span class="option-title">{t.codexTitle}</span>
+        <span class="option-desc">
+          {watchingCodex
+            ? status.codexBusy
+              ? t.codexDescBusy
+              : t.codexDescIdle
+            : t.codexDesc}
+        </span>
+      </div>
+      <button
+        class="switch"
+        class:is-on={watchingCodex}
+        role="switch"
+        aria-checked={watchingCodex}
+        aria-label={t.codexTitle}
+        onclick={toggleCodex}
+      >
+        <span class="knob"></span>
+      </button>
+    </div>
     <div class="option">
       <div class="option-text">
         <span class="option-title">{t.keepDisplayTitle}</span>
