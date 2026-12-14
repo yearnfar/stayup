@@ -164,6 +164,8 @@ func NewMenuBar(app *application.App, service *KeepAwakeService, window applicat
 	menu.AddSeparator()
 	bar.openItem = menu.Add(menuCopies[menuEnglish].open)
 	bar.openItem.OnClick(func(*application.Context) {
+		// Coming back from the menu-bar-only state restores the Dock icon.
+		setDockIconVisible(true)
 		bar.window.Show().Focus()
 	})
 	bar.quitItem = menu.Add(menuCopies[menuEnglish].quit)

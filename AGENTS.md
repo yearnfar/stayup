@@ -82,9 +82,10 @@ Composer `.icon` source, because macOS will prefer that asset over `icons.icns`.
   bindings with `wails3 generate bindings` — never edit `frontend/bindings/`.
 - The frontend treats `endsAt` (RFC3339) as the source of truth for the
   countdown; the backend auto-stops and emits when the timer fires.
-- Closing the main window hides it; StayUp keeps running in the menu bar.
-  Reopen it from the menu bar or by clicking the Dock icon. Quit from the menu
-  bar (or the normal app quit shortcut), not by closing the window.
+- Closing the main window hides it; StayUp keeps running in the menu bar and
+  drops out of the Dock (`NSApplicationActivationPolicyAccessory`) until the
+  window is reopened from the menu bar. Quit from the menu bar (or ⌘Q while the
+  app is active), not by closing the window.
 - Menu bar refreshes run through `application.InvokeSync`; AppKit menu items
   must be mutated on the main thread. `snapshotFor` holds the pure menu state
   logic so it can be unit tested without a native tray.

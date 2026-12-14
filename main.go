@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -56,10 +58,12 @@ func main() {
 		URL:              "/",
 	})
 
-	// The red close button hides the window; the app keeps running in the
-	// menu bar until the user chooses Quit.
+	// The red close button hides the window. StayUp then drops its Dock icon
+	// and lives only in the menu bar until the window is reopened or the user
+	// chooses Quit.
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		window.Hide()
+		setDockIconVisible(false)
 		e.Cancel()
 	})
 
@@ -67,10 +71,22 @@ func main() {
 	app.RegisterService(application.NewService(&MenuService{bar: menuBar}))
 	app.OnShutdown(menuBar.Close)
 
-	// Clicking the Dock icon brings the window back after it was hidden.
+	// Reopening the app (Finder, Dock while visible, `open`) brings the window
+	// back after it was hidden.
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) {
+		setDockIconVisible(true)
 		window.Show().Focus()
 	})
+
+	// TEMP smoke test
+	if os.Getenv("STAYUP_SMOKE_TEST") != "" {
+		go func() {
+			time.Sleep(4 * time.Second)
+			window.Hide()
+			setDockIconVisible(false)
+			log.Println("smoke: switched to accessory policy")
+		}()
+	}
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
