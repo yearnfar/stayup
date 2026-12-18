@@ -18,7 +18,7 @@ import * as $models from "./models.js";
  * GetStatus returns the current state of the session.
  */
 export function GetStatus(): $CancellablePromise<$models.Status> {
-    return $Call.ByID(2004050161);
+    return $Call.ByID(1122569369);
 }
 
 /**
@@ -27,7 +27,7 @@ export function GetStatus(): $CancellablePromise<$models.Status> {
  * time is preserved.
  */
 export function SetKeepDisplayAwake(keepDisplay: boolean): $CancellablePromise<$models.Status> {
-    return $Call.ByID(4033213755, keepDisplay);
+    return $Call.ByID(1099394835, keepDisplay);
 }
 
 /**
@@ -35,7 +35,7 @@ export function SetKeepDisplayAwake(keepDisplay: boolean): $CancellablePromise<$
  * stopped". When keepDisplay is true the display is kept awake too.
  */
 export function Start(minutes: number, keepDisplay: boolean): $CancellablePromise<$models.Status> {
-    return $Call.ByID(3693412879, minutes, keepDisplay);
+    return $Call.ByID(1429316407, minutes, keepDisplay);
 }
 
 /**
@@ -47,7 +47,7 @@ export function Start(minutes: number, keepDisplay: boolean): $CancellablePromis
  * idle, which is why the log is the only reliable "busy" signal.
  */
 export function StartCodexWatch(keepDisplay: boolean): $CancellablePromise<$models.Status> {
-    return $Call.ByID(1158437401, keepDisplay);
+    return $Call.ByID(3782135857, keepDisplay);
 }
 
 /**
@@ -55,5 +55,5 @@ export function StartCodexWatch(keepDisplay: boolean): $CancellablePromise<$mode
  * it also disarms the watcher.
  */
 export function Stop(): $CancellablePromise<$models.Status> {
-    return $Call.ByID(1966197205);
+    return $Call.ByID(3067972765);
 }

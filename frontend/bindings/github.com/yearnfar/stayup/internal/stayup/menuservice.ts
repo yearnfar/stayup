@@ -16,5 +16,5 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
  * English.
  */
 export function SetLanguage(language: string): $CancellablePromise<void> {
-    return $Call.ByID(3328369556, language);
+    return $Call.ByID(3244771468, language);
 }

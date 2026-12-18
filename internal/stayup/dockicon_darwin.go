@@ -1,6 +1,6 @@
 //go:build darwin
 
-package main
+package stayup
 
 import (
 	"github.com/ebitengine/purego/objc"
@@ -13,11 +13,11 @@ const (
 	activationPolicyAccessory = 1
 )
 
-// setDockIconVisible switches StayUp between a regular app (Dock icon plus a
+// SetDockIconVisible switches StayUp between a regular app (Dock icon plus a
 // normal app menu) and a menu-bar-only accessory app. Accessory apps keep
 // their system tray item but disappear from the Dock and ⌘-Tab, which is the
 // state StayUp stays in while its window is hidden.
-func setDockIconVisible(visible bool) {
+func SetDockIconVisible(visible bool) {
 	application.InvokeSync(func() {
 		nsapp := objc.ID(objc.GetClass("NSApplication")).Send(objc.RegisterName("sharedApplication"))
 		if nsapp == 0 {

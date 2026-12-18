@@ -55,8 +55,7 @@ cd frontend && npm run check  # svelte-check 类型检查
 
 ```
 main.go               Wails 应用入口与窗口配置
-keepawake.go          会话状态、定时器、事件（暴露给前端）
-menubar.go            菜单栏图标、原生菜单与实时倒计时
+internal/stayup/      会话服务、更新服务、菜单栏与平台适配
 internal/power/       各平台防休眠实现
 internal/codexwatch/  监听 Codex rollout 日志，判断任务是否在运行
 frontend/src/App.svelte   界面

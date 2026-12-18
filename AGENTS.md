@@ -22,10 +22,8 @@ The app is a single window with:
 
 ```
 main.go                     Wails app setup, window options, event registration
-keepawake.go                KeepAwakeService: session state, timers, events (exposed to JS)
-menubar.go                  SystemTray + native menu, localised labels, live countdown
-menubar_test.go             Menu label/language/formatting tests
-keepawake_test.go           Service tests (spawns the real platform keeper)
+internal/stayup/            KeepAwakeService, UpdateService, SystemTray, and platform adapter
+  *_test.go                  Service and menu tests
 internal/codexwatch/        Tail Codex rollout logs to detect a running turn
 internal/power/             Per-OS sleep prevention
   power.go                  Keeper interface

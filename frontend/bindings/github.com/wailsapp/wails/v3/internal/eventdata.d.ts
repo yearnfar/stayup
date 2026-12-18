@@ -7,13 +7,13 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import type * as main$0 from "../../../../yearnfar/stayup/models.js";
+import type * as stayup$0 from "../../../../yearnfar/stayup/internal/stayup/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
-            "stayup:status": main$0.Status;
-            "stayup:update": main$0.UpdateStatus;
+            "stayup:status": stayup$0.Status;
+            "stayup:update": stayup$0.UpdateStatus;
         }
     }
 }

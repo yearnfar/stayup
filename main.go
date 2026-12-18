@@ -6,6 +6,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/yearnfar/stayup/internal/stayup"
 )
 
 //go:embed all:frontend/dist
@@ -26,12 +27,12 @@ var version = "0.1.0"
 
 func init() {
 	// Register the status event so the frontend gets a strongly typed payload.
-	application.RegisterEvent[Status](StatusEvent)
-	application.RegisterEvent[UpdateStatus](UpdateEvent)
+	application.RegisterEvent[stayup.Status](stayup.StatusEvent)
+	application.RegisterEvent[stayup.UpdateStatus](stayup.UpdateEvent)
 }
 
 func main() {
-	keepAwake := NewKeepAwakeService()
+	keepAwake := stayup.NewKeepAwakeService()
 
 	app := application.New(application.Options{
 		Name:        "StayUp",
@@ -50,7 +51,7 @@ func main() {
 
 	// The updater needs the application (it emits its events through app). It
 	// only becomes active on platforms with published installable artifacts.
-	updates := NewUpdateService(app, version)
+	updates := stayup.NewUpdateService(app, version)
 	app.RegisterService(application.NewService(updates))
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -71,18 +72,18 @@ func main() {
 	// chooses Quit.
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		window.Hide()
-		setDockIconVisible(false)
+		stayup.SetDockIconVisible(false)
 		e.Cancel()
 	})
 
-	menuBar := NewMenuBar(app, keepAwake, updates, window)
-	app.RegisterService(application.NewService(&MenuService{bar: menuBar}))
+	menuBar := stayup.NewMenuBar(app, keepAwake, updates, window, trayTemplateIcon, trayIcon)
+	app.RegisterService(application.NewService(stayup.NewMenuService(menuBar)))
 	app.OnShutdown(menuBar.Close)
 
 	// Reopening the app (Finder, Dock while visible, `open`) brings the window
 	// back after it was hidden.
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) {
-		setDockIconVisible(true)
+		stayup.SetDockIconVisible(true)
 		window.Show().Focus()
 	})
 

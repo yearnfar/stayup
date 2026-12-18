@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Events } from '@wailsio/runtime';
-  import { KeepAwakeService, MenuService, UpdateService } from '../bindings/github.com/yearnfar/stayup';
-  import type { Status, UpdateStatus } from '../bindings/github.com/yearnfar/stayup';
+  import { KeepAwakeService, MenuService, UpdateService } from '../bindings/github.com/yearnfar/stayup/internal/stayup';
+  import type { Status, UpdateStatus } from '../bindings/github.com/yearnfar/stayup/internal/stayup';
   import { StayupStatus, StayupUpdate } from '../bindings/events';
   import { detectLang, messages, rememberLang, type Lang } from './i18n';
 

@@ -22,14 +22,14 @@ import * as $models from "./models.js";
  * verified automatically; installing waits for the user to restart.
  */
 export function CheckForUpdates(): $CancellablePromise<$models.UpdateStatus> {
-    return $Call.ByID(670986527);
+    return $Call.ByID(1924647431);
 }
 
 /**
  * GetUpdateStatus returns the current updater state.
  */
 export function GetUpdateStatus(): $CancellablePromise<$models.UpdateStatus> {
-    return $Call.ByID(166669511);
+    return $Call.ByID(4286554591);
 }
 
 /**
@@ -38,5 +38,5 @@ export function GetUpdateStatus(): $CancellablePromise<$models.UpdateStatus> {
  * happens off the caller's thread because spawning it blocks.
  */
 export function RestartToUpdate(): $CancellablePromise<$models.UpdateStatus> {
-    return $Call.ByID(861895759);
+    return $Call.ByID(4050432375);
 }

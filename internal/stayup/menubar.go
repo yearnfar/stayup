@@ -1,4 +1,4 @@
-package main
+package stayup
 
 import (
 	"fmt"
@@ -106,6 +106,12 @@ type MenuService struct {
 	bar *MenuBar
 }
 
+// NewMenuService creates the Wails service that keeps the native menu in sync
+// with the frontend language.
+func NewMenuService(bar *MenuBar) *MenuService {
+	return &MenuService{bar: bar}
+}
+
 // SetLanguage updates the menu bar copy. Unknown languages fall back to
 // English.
 func (s *MenuService) SetLanguage(language string) {
@@ -139,7 +145,7 @@ type MenuBar struct {
 }
 
 // NewMenuBar creates the menu bar item and its menu. Call it before app.Run.
-func NewMenuBar(app *application.App, service *KeepAwakeService, updates *UpdateService, window application.Window) *MenuBar {
+func NewMenuBar(app *application.App, service *KeepAwakeService, updates *UpdateService, window application.Window, templateIcon, icon []byte) *MenuBar {
 	bar := &MenuBar{
 		app:     app,
 		service: service,
@@ -154,9 +160,9 @@ func NewMenuBar(app *application.App, service *KeepAwakeService, updates *Update
 
 	switch runtime.GOOS {
 	case "darwin":
-		bar.tray.SetTemplateIcon(trayTemplateIcon)
+		bar.tray.SetTemplateIcon(templateIcon)
 	default:
-		bar.tray.SetIcon(trayIcon)
+		bar.tray.SetIcon(icon)
 	}
 
 	menu := app.NewMenu()
@@ -202,7 +208,7 @@ func NewMenuBar(app *application.App, service *KeepAwakeService, updates *Update
 	bar.openItem = menu.Add(menuCopies[menuEnglish].open)
 	bar.openItem.OnClick(func(*application.Context) {
 		// Coming back from the menu-bar-only state restores the Dock icon.
-		setDockIconVisible(true)
+		SetDockIconVisible(true)
 		bar.window.Show().Focus()
 	})
 	bar.quitItem = menu.Add(menuCopies[menuEnglish].quit)
