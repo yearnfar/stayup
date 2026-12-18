@@ -13,6 +13,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "stayup:status": main$0.Status;
+            "stayup:update": main$0.UpdateStatus;
         }
     }
 }

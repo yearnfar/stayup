@@ -30,6 +30,17 @@ export interface Messages {
   switchAria: string;
   footer: string;
   languageAria: string;
+  updateCheck: string;
+  updateChecking: string;
+  updateUpToDate: string;
+  updateDownloading: string;
+  updateVerifying: string;
+  updatePreparing: string;
+  updateReady: string;
+  updateRestart: string;
+  updateFailed: string;
+  updateRetry: string;
+  updateUnsupported: string;
   platforms: { darwin: string; windows: string; linux: string; other: string };
 }
 
@@ -63,6 +74,17 @@ const en: Messages = {
   switchAria: 'Keep display awake',
   footer: 'Closing the window keeps StayUp in the menu bar; quitting releases the sleep lock.',
   languageAria: '切换到中文',
+  updateCheck: 'Check for updates',
+  updateChecking: 'Checking for updates…',
+  updateUpToDate: 'You are on the latest version',
+  updateDownloading: 'Downloading update {percent}%',
+  updateVerifying: 'Verifying update…',
+  updatePreparing: 'Preparing update…',
+  updateReady: 'Version {version} is ready',
+  updateRestart: 'Restart to update',
+  updateFailed: 'Update failed',
+  updateRetry: 'Retry',
+  updateUnsupported: 'Automatic updates are unavailable on this platform',
   platforms: { darwin: 'Mac', windows: 'PC', linux: 'computer', other: 'computer' },
 };
 
@@ -96,6 +118,17 @@ const zh: Messages = {
   switchAria: '保持屏幕常亮',
   footer: '关闭窗口后仍在菜单栏运行；退出时自动解除防休眠。',
   languageAria: 'Switch to English',
+  updateCheck: '检查更新',
+  updateChecking: '正在检查更新…',
+  updateUpToDate: '已是最新版本',
+  updateDownloading: '正在下载更新 {percent}%',
+  updateVerifying: '正在校验更新…',
+  updatePreparing: '正在准备更新…',
+  updateReady: '新版本 {version} 已就绪',
+  updateRestart: '重启以更新',
+  updateFailed: '更新失败',
+  updateRetry: '重试',
+  updateUnsupported: '此平台暂不支持自动更新',
   platforms: { darwin: '你的 Mac', windows: '你的电脑', linux: '你的电脑', other: '你的电脑' },
 };
 

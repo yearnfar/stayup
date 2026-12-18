@@ -35,3 +35,28 @@ export interface Status {
      */
     "codexBusy": boolean;
 }
+
+/**
+ * UpdateStatus is a snapshot of the updater, safe to send to the frontend and
+ * the menu bar. State mirrors the framework updater states
+ * ("idle", "checking", "up-to-date", "available", "downloading", "verifying",
+ * "installing", "ready", "error").
+ */
+export interface UpdateStatus {
+    "currentVersion": string;
+    "latestVersion": string;
+    "state": string;
+    "supported": boolean;
+
+    /**
+     * 0-100 while downloading
+     */
+    "progress": number;
+    "releaseNotes": string;
+
+    /**
+     * RFC3339, empty when unknown
+     */
+    "publishedAt": string;
+    "error": string;
+}

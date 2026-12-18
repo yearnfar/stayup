@@ -20,9 +20,14 @@ var trayTemplateIcon []byte
 //go:embed build/trayicon.png
 var trayIcon []byte
 
+// version is the running application version. Release builds inject the tag
+// with -ldflags "-X main.version=..."; local builds fall back to this default.
+var version = "0.1.0"
+
 func init() {
 	// Register the status event so the frontend gets a strongly typed payload.
 	application.RegisterEvent[Status](StatusEvent)
+	application.RegisterEvent[UpdateStatus](UpdateEvent)
 }
 
 func main() {
@@ -42,6 +47,11 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})
+
+	// The updater needs the application (it emits its events through app). It
+	// only becomes active on platforms with published installable artifacts.
+	updates := NewUpdateService(app, version)
+	app.RegisterService(application.NewService(updates))
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "StayUp",
@@ -65,7 +75,7 @@ func main() {
 		e.Cancel()
 	})
 
-	menuBar := NewMenuBar(app, keepAwake, window)
+	menuBar := NewMenuBar(app, keepAwake, updates, window)
 	app.RegisterService(application.NewService(&MenuService{bar: menuBar}))
 	app.OnShutdown(menuBar.Close)
 

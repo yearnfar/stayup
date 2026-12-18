@@ -3,11 +3,14 @@
 
 import * as KeepAwakeService from "./keepawakeservice.js";
 import * as MenuService from "./menuservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     KeepAwakeService,
-    MenuService
+    MenuService,
+    UpdateService
 };
 
 export type {
-    Status
+    Status,
+    UpdateStatus
 } from "./models.js";

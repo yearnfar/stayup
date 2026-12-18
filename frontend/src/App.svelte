@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Events } from '@wailsio/runtime';
-  import { KeepAwakeService, MenuService } from '../bindings/github.com/yearnfar/stayup';
-  import type { Status } from '../bindings/github.com/yearnfar/stayup';
-  import { StayupStatus } from '../bindings/events';
+  import { KeepAwakeService, MenuService, UpdateService } from '../bindings/github.com/yearnfar/stayup';
+  import type { Status, UpdateStatus } from '../bindings/github.com/yearnfar/stayup';
+  import { StayupStatus, StayupUpdate } from '../bindings/events';
   import { detectLang, messages, rememberLang, type Lang } from './i18n';
 
   const PRESETS = [15, 30, 60, 120, 0];
@@ -25,7 +25,19 @@
     codexBusy: false,
   };
 
+  const emptyUpdate: UpdateStatus = {
+    currentVersion: '',
+    latestVersion: '',
+    state: 'idle',
+    supported: false,
+    progress: 0,
+    releaseNotes: '',
+    publishedAt: '',
+    error: '',
+  };
+
   let status = $state<Status>(emptyStatus);
+  let update = $state<UpdateStatus>(emptyUpdate);
   let selectedMinutes = $state(30);
   let busy = $state(false);
   let now = $state(Date.now());
@@ -70,6 +82,60 @@
     return template.replace('{platform}', platformName);
   });
 
+  // Updater state is a small state machine driven by the backend. The footer
+  // only needs to know whether work is in flight, whether an update is staged
+  // (and can be restarted into), and whether a failure needs a retry offer.
+  const updateState = $derived(update.state);
+  const updateBusy = $derived(
+    updateState === 'checking' ||
+      updateState === 'available' ||
+      updateState === 'downloading' ||
+      updateState === 'verifying' ||
+      updateState === 'installing',
+  );
+  const showUpdateProgress = $derived(
+    updateState === 'downloading' || updateState === 'verifying' || updateState === 'installing',
+  );
+  const updateProgress = $derived(
+    updateState === 'verifying' || updateState === 'installing'
+      ? 100
+      : Math.min(100, Math.max(0, update.progress)),
+  );
+
+  const currentVersion = $derived(formatVersion(update.currentVersion) || 'v0.1.0');
+  const latestVersion = $derived(formatVersion(update.latestVersion));
+
+  // The footer carries the usual hint until the updater has something to
+  // report, then doubles as the update status line.
+  const updateMessage = $derived.by(() => {
+    switch (updateState) {
+      case 'checking':
+        return t.updateChecking;
+      case 'up-to-date':
+        return t.updateUpToDate;
+      case 'available':
+      case 'downloading':
+        return t.updateDownloading.replace('{percent}', String(update.progress));
+      case 'verifying':
+        return t.updateVerifying;
+      case 'installing':
+        return t.updatePreparing;
+      case 'ready':
+        return t.updateReady.replace('{version}', latestVersion || currentVersion);
+      case 'error':
+        return t.updateFailed;
+      default:
+        return '';
+    }
+  });
+  const footerMessage = $derived(updateMessage || t.footer);
+
+  function formatVersion(version: string): string {
+    const trimmed = version.trim();
+    if (!trimmed) return '';
+    return /^[vV]/.test(trimmed) ? trimmed : `v${trimmed}`;
+  }
+
   function formatClock(seconds: number): string {
     if (status.infinite) return '∞';
     const h = Math.floor(seconds / 3600);
@@ -93,6 +159,33 @@
     try {
       status = await KeepAwakeService.GetStatus();
       now = Date.now();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function refreshUpdate(): Promise<void> {
+    try {
+      update = await UpdateService.GetUpdateStatus();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function checkForUpdates(): Promise<void> {
+    if (updateBusy) return;
+    try {
+      update = await UpdateService.CheckForUpdates();
+    } catch (err) {
+      console.error(err);
+      await refreshUpdate();
+    }
+  }
+
+  async function restartToUpdate(): Promise<void> {
+    if (updateState !== 'ready') return;
+    try {
+      update = await UpdateService.RestartToUpdate();
     } catch (err) {
       console.error(err);
     }
@@ -145,14 +238,21 @@
 
   onMount(() => {
     refresh();
+    refreshUpdate();
 
     const off = Events.On(StayupStatus, (event: { data: Status }) => {
       status = event.data;
       now = Date.now();
     });
+    const offUpdate = Events.On(StayupUpdate, (event: { data: UpdateStatus }) => {
+      update = event.data;
+    });
     // Refresh when the window is shown again so the UI catches up with menu
     // changes even if an event was missed while hidden.
-    const offShow = Events.On('common:WindowShow', () => refresh());
+    const offShow = Events.On('common:WindowShow', () => {
+      refresh();
+      refreshUpdate();
+    });
     const ticker = window.setInterval(() => {
       now = Date.now();
       if (status.active && !status.infinite && remaining <= 0) refresh();
@@ -160,6 +260,7 @@
 
     return () => {
       off();
+      offUpdate();
       offShow();
       window.clearInterval(ticker);
     };
@@ -341,8 +442,40 @@
     </div>
   </section>
 
-  <footer class="footer">
-    <span>{t.footer}</span>
-    <span class="version">v0.1.0</span>
+  <footer
+    class="footer"
+    class:is-ready={updateState === 'ready'}
+    class:is-error={updateState === 'error'}
+  >
+    <span
+      class="footer-status"
+      title={updateState === 'error' ? update.error : undefined}
+    >{footerMessage}</span>
+    {#if updateState === 'ready'}
+      <button
+        class="update-button"
+        onclick={restartToUpdate}
+        title={update.releaseNotes || t.updateRestart}
+      >{t.updateRestart}</button>
+    {:else if updateState === 'error'}
+      <button class="update-button is-error" onclick={checkForUpdates}>{t.updateRetry}</button>
+    {:else if update.supported && !updateBusy}
+      <button
+        class="version"
+        onclick={checkForUpdates}
+        aria-label={t.updateCheck}
+        title={t.updateCheck}
+      >{currentVersion}</button>
+    {:else}
+      <span
+        class="version"
+        title={update.supported ? undefined : t.updateUnsupported}
+      >{currentVersion}</span>
+    {/if}
+    {#if showUpdateProgress}
+      <span class="update-progress" aria-hidden="true">
+        <span style:width={`${updateProgress}%`}></span>
+      </span>
+    {/if}
   </footer>
 </div>

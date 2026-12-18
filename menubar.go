@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 )
 
 // presetMinutes lists the durations available from the menu bar. Zero means
@@ -36,6 +37,16 @@ type menuCopy struct {
 	quit         string
 	errorPrefix  string
 	tooltip      string // %s = status line
+	// Updater menu item copy. updateProgress takes %d (percent downloaded)
+	// and updateReady takes %s (the new version).
+	updateCheck       string
+	updateChecking    string
+	updateProgress    string
+	updateVerifying   string
+	updatePreparing   string
+	updateReady       string
+	updateRetry       string
+	updateUnsupported string
 }
 
 var menuCopies = map[menuLanguage]menuCopy{
@@ -53,6 +64,15 @@ var menuCopies = map[menuLanguage]menuCopy{
 		quit:         "Quit StayUp",
 		errorPrefix:  "Error: ",
 		tooltip:      "StayUp — %s",
+
+		updateCheck:       "Check for Updates…",
+		updateChecking:    "Checking for Updates…",
+		updateProgress:    "Downloading Update %d%%",
+		updateVerifying:   "Verifying Update…",
+		updatePreparing:   "Preparing Update…",
+		updateReady:       "Restart to Update %s",
+		updateRetry:       "Update Failed — Retry",
+		updateUnsupported: "Updates unavailable on this platform",
 	},
 	menuChinese: {
 		idle:         "未启用 — 电脑可以正常休眠",
@@ -68,6 +88,15 @@ var menuCopies = map[menuLanguage]menuCopy{
 		quit:         "退出 StayUp",
 		errorPrefix:  "错误：",
 		tooltip:      "StayUp — %s",
+
+		updateCheck:       "检查更新…",
+		updateChecking:    "正在检查更新…",
+		updateProgress:    "正在下载更新 %d%%",
+		updateVerifying:   "正在校验更新…",
+		updatePreparing:   "正在准备更新…",
+		updateReady:       "重启以更新到 %s",
+		updateRetry:       "更新失败，点击重试",
+		updateUnsupported: "此平台暂不支持自动更新",
 	},
 }
 
@@ -90,6 +119,7 @@ func (s *MenuService) SetLanguage(language string) {
 type MenuBar struct {
 	app     *application.App
 	service *KeepAwakeService
+	updates *UpdateService
 	window  application.Window
 
 	mu          sync.Mutex
@@ -100,6 +130,7 @@ type MenuBar struct {
 	stopItem    *application.MenuItem
 	codexItem   *application.MenuItem
 	displayItem *application.MenuItem
+	updateItem  *application.MenuItem
 	openItem    *application.MenuItem
 	quitItem    *application.MenuItem
 	last        menuSnapshot
@@ -108,10 +139,11 @@ type MenuBar struct {
 }
 
 // NewMenuBar creates the menu bar item and its menu. Call it before app.Run.
-func NewMenuBar(app *application.App, service *KeepAwakeService, window application.Window) *MenuBar {
+func NewMenuBar(app *application.App, service *KeepAwakeService, updates *UpdateService, window application.Window) *MenuBar {
 	bar := &MenuBar{
 		app:     app,
 		service: service,
+		updates: updates,
 		window:  window,
 		lang:    menuEnglish,
 		done:    make(chan struct{}),
@@ -161,6 +193,11 @@ func NewMenuBar(app *application.App, service *KeepAwakeService, window applicat
 		bar.setKeepDisplay(ctx.IsChecked())
 	})
 
+	menu.AddSeparator()
+	bar.updateItem = menu.Add(menuCopies[menuEnglish].updateCheck)
+	bar.updateItem.OnClick(func(*application.Context) {
+		bar.handleUpdateClick()
+	})
 	menu.AddSeparator()
 	bar.openItem = menu.Add(menuCopies[menuEnglish].open)
 	bar.openItem.OnClick(func(*application.Context) {
@@ -240,6 +277,29 @@ func (b *MenuBar) stop() {
 	b.refresh()
 }
 
+// handleUpdateClick starts an update check, or restarts into a staged update
+// when one is already prepared. The menu item is disabled while a check or
+// download is in flight, so this only sees the "check" and "ready" states.
+func (b *MenuBar) handleUpdateClick() {
+	if b.updates == nil {
+		return
+	}
+	status := b.updates.GetUpdateStatus()
+	if !status.Supported {
+		return
+	}
+	if updater.State(status.State) == updater.StateReady {
+		if _, err := b.updates.RestartToUpdate(); err != nil {
+			log.Printf("stayup: restart to update: %v", err)
+		}
+		return
+	}
+	if _, err := b.updates.CheckForUpdates(); err != nil {
+		log.Printf("stayup: check for updates: %v", err)
+	}
+	b.refresh()
+}
+
 func (b *MenuBar) setKeepDisplay(keepDisplay bool) {
 	if _, err := b.service.SetKeepDisplayAwake(keepDisplay); err != nil {
 		log.Printf("stayup: update display setting from menu: %v", err)
@@ -279,6 +339,34 @@ type menuSnapshot struct {
 	codexChecked       bool
 	keepDisplayChecked bool
 	checkedPreset      int // index into presetMinutes, -1 when none applies
+	updateLabel        string
+	updateEnabled      bool
+}
+
+// updateMenuFor describes the "Check for Updates" menu item for an updater
+// snapshot: its label and whether it can be clicked. "ready" restarts into the
+// staged update; every other enabled state starts a check or retries one.
+func updateMenuFor(status UpdateStatus, lang menuLanguage) (label string, enabled bool) {
+	text := menuCopies[lang]
+	if !status.Supported {
+		return text.updateUnsupported, false
+	}
+	switch updater.State(status.State) {
+	case updater.StateChecking:
+		return text.updateChecking, false
+	case updater.StateAvailable, updater.StateDownloading:
+		return fmt.Sprintf(text.updateProgress, status.Progress), false
+	case updater.StateVerifying:
+		return text.updateVerifying, false
+	case updater.StateInstalling:
+		return text.updatePreparing, false
+	case updater.StateReady:
+		return fmt.Sprintf(text.updateReady, formatUpdateVersion(status.LatestVersion)), true
+	case updater.StateError:
+		return text.updateRetry, true
+	default:
+		return text.updateCheck, true
+	}
 }
 
 func snapshotFor(status Status, lang menuLanguage) menuSnapshot {
@@ -327,6 +415,9 @@ func snapshotFor(status Status, lang menuLanguage) menuSnapshot {
 // so the once-per-second countdown does not rebuild the whole menu.
 func (b *MenuBar) refreshLocked() {
 	snapshot := snapshotFor(b.service.GetStatus(), b.lang)
+	if b.updates != nil {
+		snapshot.updateLabel, snapshot.updateEnabled = updateMenuFor(b.updates.GetUpdateStatus(), b.lang)
+	}
 	if b.tray == nil || b.statusItem == nil {
 		// Unit tests exercise the handlers without a native tray.
 		b.last = snapshot
@@ -344,6 +435,12 @@ func (b *MenuBar) refreshLocked() {
 	}
 	if snapshot.keepDisplayChecked != b.last.keepDisplayChecked {
 		b.displayItem.SetChecked(snapshot.keepDisplayChecked)
+	}
+	if snapshot.updateLabel != b.last.updateLabel {
+		b.updateItem.SetLabel(snapshot.updateLabel)
+	}
+	if snapshot.updateEnabled != b.last.updateEnabled {
+		b.updateItem.SetEnabled(snapshot.updateEnabled)
 	}
 	if snapshot.checkedPreset != b.last.checkedPreset {
 		for _, item := range b.presetItems {

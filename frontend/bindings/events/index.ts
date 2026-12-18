@@ -13,3 +13,8 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
  */
 export const StayupStatus = "stayup:status";
 
+/**
+ * Name of the custom event "stayup:update".
+ */
+export const StayupUpdate = "stayup:update";
+
